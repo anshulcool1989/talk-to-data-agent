@@ -4,7 +4,33 @@ A chat app that answers plain-English questions about a SQL database. It gives y
 numbers, useful insights and a chart when one helps. You can also see the SQL and data
 behind each answer.
 
-It uses Gemini, Streamlit and DuckDB. The sample database is `data/tpcds.duckdb`.
+It uses Gemini, Streamlit and DuckDB, with the TPC-DS retail sample (store, catalog and
+web sales, returns, customers and inventory, 1998–2003).
+
+![The app answering questions about 2021 and 2001 sales, returns and inventory](docs/screenshot.png)
+
+## How accurate is it?
+
+36 test questions, each checked by a person against the database. A wrong number
+anywhere in an answer, insights included, counts as a fail.
+
+| Version | Score |
+|---|---|
+| First version | 29/36 (81%) |
+| + Data dictionary, full column names, a rule that insights must come from queries | 32/36 (89%) |
+| + The app checks every number in the answer against the query results | 34/36 (94%) |
+| + Notes on duplicate customer names and missing promotions | **35/36 (97%)** |
+
+All with `gemini-3.1-flash-lite` on the free tier. Each test ran once per version, so a
+difference of one test can be chance. Details are in [evals/README.md](evals/README.md).
+
+What made the difference:
+
+- **Data notes** ([knowledge/tpcds.md](knowledge/tpcds.md)): what each row means, every
+  join, metric definitions and known data problems, such as quarter columns that put
+  April 1 in the wrong quarter.
+- **A number check**: numbers Gemini works out in its head are often wrong, so the app
+  sends back any answer with a number that isn't in the query results.
 
 ## Get started
 
@@ -12,9 +38,15 @@ You need [uv](https://docs.astral.sh/uv/) and a
 [Gemini API key](https://aistudio.google.com/apikey).
 
 1. Install the packages: `uv sync`
-2. Create your settings file: `cp .env.example .env`
-3. Open `.env` and set `GEMINI_API_KEY`.
-4. Start the app: `uv run streamlit run app.py`
+2. Create the sample database (about 36 MB):
+
+   ```bash
+   uv run python -c "import duckdb; c = duckdb.connect('data/tpcds.duckdb'); c.execute('INSTALL tpcds'); c.execute('LOAD tpcds'); c.execute('CALL dsdgen(sf=0.1)')"
+   ```
+
+3. Create your settings file: `cp .env.example .env`
+4. Open `.env` and set `GEMINI_API_KEY`.
+5. Start the app: `uv run streamlit run app.py`
 
 Then open http://localhost:8501. To run the tests (no API key needed), use `uv run pytest`.
 
